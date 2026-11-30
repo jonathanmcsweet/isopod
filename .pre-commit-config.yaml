@@ -17,7 +17,7 @@ repos:
         files: '^(isopod|lib/isopod\.d/[^/]+\.sh|share/isopod-entrypoint|lib/find_box_repo\.sh|lib/guest_egress_allow\.sh|install\.sh|verify-host-isolation\.sh|test/(run|packaging|egress-render|brew-formula|distro-install|host-verify)\.sh)$'
 
   - repo: https://github.com/scop/pre-commit-shfmt
-    rev: v3.13.1-1
+    rev: v3.14.1-1
     hooks:
       - id: shfmt
         args: ["-w", "-i", "2", "-ci"]
