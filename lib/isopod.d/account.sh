@@ -140,6 +140,11 @@ account_require_root() {
   [ "$(id -u)" = 0 ] || die "this needs root — run: sudo isopod account $1"
 }
 
+# A grantee is written verbatim into /etc/sudoers.d/isopod-account, so it must be
+# a plain login name: whitespace or a newline would add sudoers lines of its own,
+# and sudoers specials ('#', '\\', quotes) change how the line parses.
+valid_grantee() { [[ "$1" =~ ^[a-z_][a-z0-9_-]*$ ]]; }
+
 cmd_account_setup() {
   account_require_root setup
   is_macos && die "the sandbox account is Linux-only (it needs subordinate ids, systemd linger, and nftables)"
@@ -151,6 +156,9 @@ cmd_account_setup() {
   local grantee="${SUDO_USER:-}"
   [ -n "$grantee" ] && [ "$grantee" != root ] ||
     die "could not tell which user to grant engine access to (run via sudo from your own account)"
+  valid_grantee "$grantee" ||
+    die "invalid grantee '$grantee' (not a plain login name) — refusing to write it into
+     /etc/sudoers.d/isopod-account. Re-run with SUDO_USER set to the user to grant."
   local enginebin
   enginebin="$(command -v podman)" ||
     die "podman not found — the sandbox account requires podman (rootless docker is not supported)"
