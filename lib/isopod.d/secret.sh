@@ -50,6 +50,9 @@ _secret_index_rm() {
 
 secret_store_set() { # secret_store_set <name>  (value on stdin)
   local name="$1" value
+  # Guard here as well as in the callers: the file backend turns the name into a
+  # path, so an unvalidated one (../../x) would write outside the store.
+  valid_secret_name "$name" || die "invalid secret name: '$name' (letters, digits, _; must not start with a digit)"
   value="$(cat)"
   [ -n "$value" ] || die "refusing to store an empty value for secret '$name'"
   case "$(secret_backend)" in
@@ -87,6 +90,8 @@ secret_store_set() { # secret_store_set <name>  (value on stdin)
 
 secret_store_get() { # secret_store_get <name> -> value on stdout; rc 1 if absent
   local name="$1"
+  # Same guard as set: an unvalidated name would read outside the store.
+  valid_secret_name "$name" || return 1
   case "$(secret_backend)" in
     keychain-linux) secret-tool lookup service isopod name "$name" ;;
     keychain-macos) security find-generic-password -a "$USER" -s "isopod/$name" -w 2>/dev/null | openssl base64 -d -A ;;
@@ -97,6 +102,8 @@ secret_store_get() { # secret_store_get <name> -> value on stdout; rc 1 if absen
 
 secret_store_rm() { # secret_store_rm <name>
   local name="$1"
+  # Same guard as set/get: an unvalidated name would delete outside the store.
+  valid_secret_name "$name" || return 1
   case "$(secret_backend)" in
     keychain-linux) secret-tool clear service isopod name "$name" 2>/dev/null || true ;;
     keychain-macos) security delete-generic-password -a "$USER" -s "isopod/$name" >/dev/null 2>&1 || true ;;
@@ -197,6 +204,7 @@ cmd_secret() {
     rm | remove | delete)
       local name="${1:-}"
       [ -n "$name" ] || die "usage: isopod secret rm <NAME>"
+      valid_secret_name "$name" || die "invalid secret name: '$name' (letters, digits, _; must not start with a digit)"
       secret_store_rm "$name"
       info "removed secret '$name'"
       ;;
