@@ -217,7 +217,7 @@ install_extension() {
   printf '   extension       : %s\n' "$EXT_ID"
 
   # Already installed? Keep it idempotent like the rest of the installer.
-  if [ "$DRYRUN" -eq 0 ] && $cli --list-extensions 2>/dev/null | grep -qix "$EXT_ID"; then
+  if [ "$DRYRUN" -eq 0 ] && $cli --list-extensions 2>/dev/null | grep -ix "$EXT_ID" >/dev/null; then
     printf '   %salready installed — nothing to do%s\n' "$c_dim" "$c_rst"
     return 0
   fi
@@ -300,7 +300,7 @@ if have rsync; then
   run rsync -a --exclude '.git' --exclude '__pycache__' --exclude 'test' \
     "$SELF_DIR"/ "$PROGDIR"/
 else
-  run cp -r "$SELF_DIR" "$PROGDIR"
+  run cp -R "$SELF_DIR" "$PROGDIR"
   run rm -rf "$PROGDIR/.git" "$PROGDIR/lib/__pycache__" "$PROGDIR/test"
 fi
 run chmod +x "$PROGDIR/$APP"

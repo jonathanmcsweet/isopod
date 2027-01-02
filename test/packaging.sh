@@ -38,9 +38,9 @@ ok "share/Dockerfile is present"
 # 2. The tag tarball GitHub serves is `git archive` of the commit — make sure it
 #    carries share/, or the formula has nothing to install.
 archive=$(git archive --format=tar HEAD -- share | tar t 2>/dev/null)
-printf '%s\n' "$archive" | grep -q 'share/usage.txt' ||
+printf '%s\n' "$archive" | grep 'share/usage.txt' >/dev/null ||
   fail "share/ is not in the git archive — the release tarball would omit it"
-printf '%s\n' "$archive" | grep -q 'share/Dockerfile' ||
+printf '%s\n' "$archive" | grep 'share/Dockerfile' >/dev/null ||
   fail "share/Dockerfile is not in the git archive — the base image build would break"
 ok "release tarball ships share/ (incl. Dockerfile)"
 

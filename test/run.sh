@@ -88,7 +88,7 @@ step "bats: unit + theming + integration + security-poc (stubbed, no engine)"
 [ -x "$BATS" ] || fail "vendored bats not found at $BATS"
 # stdin closed for every bats run: isopod prompts when stdin is a tty, `run`
 # hides the prompt, and a local run hung on an invisible read. Matches CI.
-"$BATS" test/unit.bats test/theming.bats test/integration.bats test/security-poc.bats </dev/null
+"$BATS" test/unit.bats test/theming.bats test/integration.bats test/security-*.bats </dev/null
 
 # --- interactive (pexpect) --------------------------------------------------
 step "pexpect: interactive prompt tests"
