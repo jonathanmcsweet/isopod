@@ -13,12 +13,11 @@ setup() {
   export ISOPOD_SECRET_BACKEND=file
   mkdir -p "$SECRETS_DIR"
   # A file OUTSIDE the store that no secret operation may touch.
-  export OUTSIDE="$TEST_TMP/outside"
+  export OUTSIDE="${SECRETS_DIR%/*}/outside"
   mkdir -p "$OUTSIDE"
   printf 'host-file-contents' >"$OUTSIDE/keep.txt"
-  # Relative path from the store to that outside file, whatever the depth.
-  export OUTSIDE_REL
-  OUTSIDE_REL="$(realpath --relative-to="$SECRETS_DIR" "$OUTSIDE")"
+  # The fixture sits beside the store.
+  export OUTSIDE_REL='../outside'
 }
 teardown() { isopod_teardown_env; }
 
