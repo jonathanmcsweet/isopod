@@ -154,9 +154,11 @@ build_run_args() { # build_run_args <name> <image> <publish> <memory> <cpus> [ho
     build_run_args_container "$name" "$image" "$memory" "$cpus"
     return
   fi
-  RUN_ARGS=(run -d --name "$(ctr_name "$name")" --hostname "$name"
-  --label "isopod=true" --label "isopod.name=$name"
-  -p "$publish" --pids-limit 4096)
+  RUN_ARGS=(
+    run -d --name "$(ctr_name "$name")" --hostname "$name"
+    --label "isopod=true" --label "isopod.name=$name"
+    -p "$publish" --pids-limit 4096
+  )
   # Bootstrap consumed by the box entrypoint, so no host `exec` is needed to make
   # the box reachable (see share/Dockerfile). The box's PUBLIC key for
   # authorized_keys — never a secret, so its presence in the container env /
@@ -448,9 +450,11 @@ build_run_args_container() { # build_run_args_container <name> <image> <memory> 
   # Attach to the routable vmnet network so the box gets its own IP (the SSH
   # target) on the subnet the host pf egress anchor scopes to. --name also sets the
   # box hostname (container has no separate --hostname).
-  RUN_ARGS=(run -d --name "$(ctr_name "$name")"
-  --label "isopod=true" --label "isopod.name=$name"
-  --network "$ISOPOD_CONTAINER_NET")
+  RUN_ARGS=(
+    run -d --name "$(ctr_name "$name")"
+    --label "isopod=true" --label "isopod.name=$name"
+    --network "$ISOPOD_CONTAINER_NET"
+  )
   # Bootstrap consumed by the box entrypoint (see share/Dockerfile): the box's
   # PUBLIC key for authorized_keys (never a secret), and the sudo policy (1/0).
   local pubfile rootpubfile
