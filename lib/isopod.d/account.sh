@@ -143,7 +143,7 @@ account_require_root() {
 # A grantee is written verbatim into /etc/sudoers.d/isopod-account, so it must be
 # a plain login name: whitespace or a newline would add sudoers lines of its own,
 # and sudoers specials ('#', '\\', quotes) change how the line parses.
-valid_grantee() { [[ "$1" =~ ^[a-z_][a-z0-9_-]*$ ]]; }
+valid_grantee() { [[ "$1" =~ ^[a-z_][a-z0-9_.-]*$ ]]; }
 
 cmd_account_setup() {
   account_require_root setup
