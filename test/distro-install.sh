@@ -52,7 +52,7 @@ ok "install.sh installed into $prefix"
 
 # 3. The engine guidance names this distro's package manager (the ID/ID_LIKE
 #    family detection in install.sh).
-printf '%s' "$out" | grep -qF "$EXPECT" || fail "engine guidance did not mention '$EXPECT':
+printf '%s' "$out" | grep -F "$EXPECT" >/dev/null || fail "engine guidance did not mention '$EXPECT':
 $out"
 ok "engine guidance mentions '$EXPECT'"
 
@@ -62,13 +62,13 @@ help_out="$("$prefix/bin/isopod" help 2>&1)" || true
 case "$help_out" in
   *"missing template"*) fail "installed isopod can't find its templates: $help_out" ;;
 esac
-printf '%s' "$help_out" | grep -q 'Usage:' || fail "installed 'isopod help' did not render usage.txt"
+printf '%s' "$help_out" | grep 'Usage:' >/dev/null || fail "installed 'isopod help' did not render usage.txt"
 ok "installed isopod renders usage through the bin symlink"
 
 # 5. doctor runs to completion. It exits non-zero with no engine installed (that
 #    is its job here), so gate on the output, not the status.
 doc="$("$prefix/bin/isopod" doctor 2>&1)" || true
-printf '%s' "$doc" | grep -q 'podman' || fail "doctor did not report on podman:
+printf '%s' "$doc" | grep 'podman' >/dev/null || fail "doctor did not report on podman:
 $doc"
 ok "isopod doctor runs"
 
