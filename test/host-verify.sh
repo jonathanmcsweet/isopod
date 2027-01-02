@@ -145,7 +145,7 @@ if iso create hv-offline --offline >/tmp/hv-offline.log 2>&1 ||
     note "this engine cannot route an internal network, so the box ran with --container (create said so, correctly)"
   }
 
-  if iso info hv-offline 2>/dev/null | grep -qi 'OFFLINE'; then
+  if iso info hv-offline 2>/dev/null | grep -i 'OFFLINE' >/dev/null; then
     ok "info reports the OFFLINE posture"
   else
     bad "info does not report OFFLINE"
@@ -222,7 +222,7 @@ if iso create hv-offline --offline >/tmp/hv-offline.log 2>&1 ||
 
   # The posture must survive a rebuild rather than silently regaining a network.
   if iso reconfigure hv-offline --memory 3g >/dev/null 2>&1; then
-    if iso info hv-offline 2>/dev/null | grep -qi 'OFFLINE'; then
+    if iso info hv-offline 2>/dev/null | grep -i 'OFFLINE' >/dev/null; then
       ok "offline survives reconfigure"
     else
       bad "reconfigure LOST the offline posture"
@@ -385,7 +385,7 @@ if iso create hv-remap >/tmp/hv-remap.log 2>&1; then
     # is meant to still hold the originals.
     if git -C "$REMAP_REPO" for-each-ref --format='%(refname)' 'refs/remotes/hv-remap/*' 2>/dev/null |
       while read -r r; do git -C "$REMAP_REPO" log --format='%an <%ae>' "$r" 2>/dev/null; done |
-      grep -qi 'box@isopod'; then
+      grep -i 'box@isopod' >/dev/null; then
       NOTES+=("remap left the box identity on refs/remotes/hv-remap/*")
     fi
   else
@@ -448,7 +448,7 @@ AUDIT_STATUS=""
 [ -n "$AUDIT_BOX" ] && AUDIT_STATUS="$(in_box "$AUDIT_BOX" 'cat /proc/self/status' 2>/dev/null)"
 if [ -z "$AUDIT_BOX" ]; then
   : # already reported above
-elif ! printf '%s\n' "$AUDIT_STATUS" | grep -q '^CapBnd:'; then
+elif ! printf '%s\n' "$AUDIT_STATUS" | grep '^CapBnd:' >/dev/null; then
   skip "box posture (cannot read /proc/self/status in '$AUDIT_BOX', so nothing below would mean anything)"
 else
   AUDIT_INFO="$(iso info "$AUDIT_BOX" 2>/dev/null)"
@@ -467,9 +467,9 @@ else
   # it. The entrypoint removes it on every start. Listed together with a file
   # that must exist, so "not there" cannot come from `ls` failing to run.
   A_LS="$(in_box "$AUDIT_BOX" 'ls -d /.krun_config.json /etc/isopod-user' 2>/dev/null)"
-  if ! printf '%s\n' "$A_LS" | grep -q '/etc/isopod-user'; then
+  if ! printf '%s\n' "$A_LS" | grep '/etc/isopod-user' >/dev/null; then
     skip "/.krun_config.json (the control file did not list, so an absence proves nothing)"
-  elif printf '%s\n' "$A_LS" | grep -q '/\.krun_config\.json'; then
+  elif printf '%s\n' "$A_LS" | grep '/\.krun_config\.json' >/dev/null; then
     bad "/.krun_config.json is readable in the box: host username, home layout and UID leak to every process in it"
   else
     ok "/.krun_config.json absent"
@@ -480,7 +480,7 @@ else
   A_RESOLV="$(in_box "$AUDIT_BOX" 'cat /etc/resolv.conf' 2>/dev/null)"
   if [ -z "$A_RESOLV" ]; then
     skip "resolv.conf (empty read)"
-  elif printf '%s\n' "$A_RESOLV" | grep -qiE '^[[:space:]]*search[[:space:]]'; then
+  elif printf '%s\n' "$A_RESOLV" | grep -iE '^[[:space:]]*search[[:space:]]' >/dev/null; then
     bad "resolv.conf carries a search domain, so the host's internal naming reached the box"
     printf '%s\n' "$A_RESOLV" | sed 's/^/        /'
   else
@@ -522,11 +522,11 @@ else
     no*) A_WANT=0 ;;
     *) A_WANT=1 ;;
   esac
-  if ! printf '%s\n' "$A_SUDOERS" | grep -qx '\.'; then
+  if ! printf '%s\n' "$A_SUDOERS" | grep -x '\.' >/dev/null; then
     skip "sudo policy (/etc/sudoers.d did not list, so an empty result proves nothing)"
   else
     A_HAS=0
-    [ -n "$A_USER" ] && printf '%s\n' "$A_SUDOERS" | grep -qx "$A_USER" && A_HAS=1
+    [ -n "$A_USER" ] && printf '%s\n' "$A_SUDOERS" | grep -x "$A_USER" >/dev/null && A_HAS=1
     if [ "$A_HAS" = "$A_WANT" ]; then
       ok "in-box sudo policy matches what isopod reports (sudoers entry $([ "$A_HAS" = 1 ] && printf present || printf absent))"
     else
@@ -549,11 +549,11 @@ else
   # F5. isopod's own files in the box. A box whose image predates one of these
   # silently loses the feature it backs, with nothing in `info` to say so.
   A_ETC="$(in_box "$AUDIT_BOX" 'ls -a /etc/isopod' 2>/dev/null)"
-  if ! printf '%s\n' "$A_ETC" | grep -qx '\.'; then
+  if ! printf '%s\n' "$A_ETC" | grep -x '\.' >/dev/null; then
     bad "/etc/isopod does not list at all, so this box predates isopod's in-box files entirely"
   else
     for f in hardening-sysctl.conf hardening-sysctl-strict.conf egress-guest.nft; do
-      if printf '%s\n' "$A_ETC" | grep -qx "$f"; then
+      if printf '%s\n' "$A_ETC" | grep -x "$f" >/dev/null; then
         ok "/etc/isopod/$f present"
       else
         bad "/etc/isopod/$f missing (image predates it - run: isopod upgrade $AUDIT_BOX)"
@@ -671,7 +671,7 @@ else
     microVM*)
       A_DEVLEFT=""
       for d in mem port userfaultfd uinput btrfs-control loop-control loop0 fuse; do
-        printf '%s\n' "$A_DEV" | grep -qx "$d" && A_DEVLEFT="$A_DEVLEFT $d"
+        printf '%s\n' "$A_DEV" | grep -x "$d" >/dev/null && A_DEVLEFT="$A_DEVLEFT $d"
       done
       if [ -z "$A_DEVLEFT" ]; then
         ok "the unused device nodes are gone from /dev"
@@ -691,7 +691,7 @@ else
   else
     A_SUIDBAD=""
     for b in su mount umount chsh chfn newgrp gpasswd passwd ssh-keysign; do
-      printf '%s\n' "$A_SUID" | grep -q "/$b\$" && A_SUIDBAD="$A_SUIDBAD $b"
+      printf '%s\n' "$A_SUID" | grep "/$b\$" >/dev/null && A_SUIDBAD="$A_SUIDBAD $b"
     done
     if [ -n "$A_SUIDBAD" ]; then
       bad "setuid bits isopod strips are still set:$A_SUIDBAD (run: isopod upgrade $AUDIT_BOX)"

@@ -119,8 +119,8 @@ fi
 regexes="$(ISOPOD_SOURCED=1 . ./isopod && egress_filter_regexes | sort -u)"
 [ -n "$regexes" ] || fail "allow-list produced no filter regexes"
 # Anchoring must reject a look-alike host, or the allow-list leaks.
-printf '%s\n' "$regexes" | grep -qE '^\^\(\.\*' || fail "filter regexes are not anchored as expected"
-if printf 'evilgithub.com\n' | grep -qE "$(printf '%s\n' "$regexes" | tr '\n' '|' | sed 's/|$//')"; then
+printf '%s\n' "$regexes" | grep -E '^\^\(\.\*' >/dev/null || fail "filter regexes are not anchored as expected"
+if printf 'evilgithub.com\n' | grep -E "$(printf '%s\n' "$regexes" | tr '\n' '|' | sed 's/|$//')" >/dev/null; then
   fail "filter regexes match a look-alike host (evilgithub.com) — anchoring is broken"
 fi
 ok "allow-list generates anchored filter regexes (rejects look-alike hosts)"
@@ -185,7 +185,7 @@ guest_rules="$(printf '%s\n' \
   'nameserver 192.168.1.1' \
   'nameserver bogus;accept' | awk "$ns_prog")"
 [ -n "$guest_rules" ] || fail "the entrypoint's resolver program produced no rules"
-printf '%s\n' "$guest_rules" | grep -q 'bogus' &&
+printf '%s\n' "$guest_rules" | grep 'bogus' >/dev/null &&
   fail "a malformed nameserver reached the ruleset"
 ok "guest resolver rules generated from resolv.conf (malformed entries dropped)"
 
@@ -198,10 +198,10 @@ allow_rules="$(awk -v specs='10.20.30.40,10.20.0.0/16,10.20.30.40:5432,fd00::1,[
 for want in 'ip daddr 10.20.30.40 accept' 'ip daddr 10.20.0.0/16 accept' \
   'ip daddr 10.20.30.40 tcp dport 5432 accept' 'ip6 daddr fd00::1 accept' \
   'ip6 daddr fd00::1 udp dport 5432 accept'; do
-  printf '%s\n' "$allow_rules" | grep -q "$want" ||
+  printf '%s\n' "$allow_rules" | grep "$want" >/dev/null ||
     fail "lan-allow program did not emit: $want"
 done
-printf '%s\n' "$allow_rules" | grep -qc 'isopod-lan-allow' >/dev/null ||
+printf '%s\n' "$allow_rules" | grep -c 'isopod-lan-allow' >/dev/null ||
   fail "lan-allow rules are not tagged (egress lan-allow could not manage them)"
 ok "lan-allow rules generated from specs (addresses, ranges, ports, IPv6)"
 
@@ -218,21 +218,21 @@ ok "lan-allow program rejects malformed specs (no rule injection)"
 # ruleset nft rejects would do). This is the IPv6 counterpart of the per-entry
 # skip the IPv4 path already had.
 mixed="$(awk -v specs='fd00::1,1:2:3:4:5:6:7:8:9,10.0.0.5' "$allow_prog" </dev/null)"
-printf '%s\n' "$mixed" | grep -q 'ip6 daddr fd00::1 accept' ||
+printf '%s\n' "$mixed" | grep 'ip6 daddr fd00::1 accept' >/dev/null ||
   fail "a good IPv6 entry was dropped alongside a malformed sibling"
-printf '%s\n' "$mixed" | grep -q 'ip daddr 10.0.0.5 accept' ||
+printf '%s\n' "$mixed" | grep 'ip daddr 10.0.0.5 accept' >/dev/null ||
   fail "a good IPv4 entry was dropped alongside a malformed IPv6 sibling"
-printf '%s\n' "$mixed" | grep -q '1:2:3:4:5:6:7:8:9' &&
+printf '%s\n' "$mixed" | grep '1:2:3:4:5:6:7:8:9' >/dev/null &&
   fail "the malformed IPv6 entry was emitted instead of skipped"
 ok "a malformed IPv6 entry is skipped per-entry, keeping the valid ones"
 
 guest="$(ISO_RULES="$guest_rules" ISO_ALLOW="$allow_rules" \
   awk -v gw="192.168.1.1" -v logging=1 -v log4="$log4" -v log6="$log6" "$render_prog" "$guest_tmpl")"
 
-printf '%s\n' "$guest" | grep -q '@GATEWAY@' &&
+printf '%s\n' "$guest" | grep '@GATEWAY@' >/dev/null &&
   fail "guest ruleset still contains @GATEWAY@ after rendering"
 for ph in '^@RESOLVERS@$' '^@ALLOW@$' '^@LOG4@$' '^@LOG6@$'; do
-  printf '%s\n' "$guest" | grep -q "$ph" &&
+  printf '%s\n' "$guest" | grep "$ph" >/dev/null &&
     fail "guest ruleset still contains the ${ph//[\^$]/} placeholder after rendering"
 done
 ok "guest ruleset renders (gateway, resolver, lan-allow and log placeholders consumed)"
@@ -240,7 +240,7 @@ ok "guest ruleset renders (gateway, resolver, lan-allow and log placeholders con
 # Every rule must sit inside the table body. This is the exact shape of the bug
 # above: an unanchored placeholder match put rules in the header comment block.
 guest_head="$(printf '%s\n' "$guest" | sed -n '1,/^table inet isopod_egress/p')"
-printf '%s\n' "$guest_head" | grep -qE '^[[:space:]]+(ip|ip6) daddr' &&
+printf '%s\n' "$guest_head" | grep -E '^[[:space:]]+(ip|ip6) daddr' >/dev/null &&
   fail "guest ruleset emits rule text before the table declaration"
 ok "guest ruleset puts every rule inside the table"
 
@@ -262,9 +262,9 @@ ok "guest ruleset exempts lan-allow addresses before the private-range drop"
 # rate limiter would silently become a hole in the ruleset. They must stay apart.
 # Matches the verdict at end of line, not the word: the log prefix itself
 # contains "drop", so a substring test here would always fire.
-printf '%s\n' "$guest" | grep -E 'limit rate' | grep -qE '[[:space:]]drop$' &&
+printf '%s\n' "$guest" | grep -E 'limit rate' | grep -E '[[:space:]]drop$' >/dev/null &&
   fail "a log rule carries the drop verdict — over the rate limit, traffic would be accepted"
-printf '%s\n' "$guest" | grep -q 'log prefix "isopod-egress-drop "' ||
+printf '%s\n' "$guest" | grep 'log prefix "isopod-egress-drop "' >/dev/null ||
   fail "guest ruleset does not log dropped packets (egress lan-denied would show nothing)"
 # And the log must come before the drop, or it never runs.
 gl_line="$(printf '%s\n' "$guest" | grep -n 'limit rate' | head -1 | cut -d: -f1)"
@@ -279,11 +279,11 @@ guest_empty="$(ISO_RULES="" ISO_ALLOW="" \
   awk -v gw="192.168.1.1" -v logging=0 "$render_prog" "$guest_tmpl")"
 [ "$(printf '%s\n' "$guest_empty" | grep -c '{')" = "$(printf '%s\n' "$guest_empty" | grep -c '}')" ] ||
   fail "guest ruleset has unbalanced braces when rendered with nothing optional"
-printf '%s\n' "$guest_empty" | grep -q 'limit rate' &&
+printf '%s\n' "$guest_empty" | grep 'limit rate' >/dev/null &&
   fail "logging=0 still emitted a log rule"
-printf '%s\n' "$guest_empty" | grep -qE '^@(RESOLVERS|ALLOW|LOG4|LOG6)@$' &&
+printf '%s\n' "$guest_empty" | grep -E '^@(RESOLVERS|ALLOW|LOG4|LOG6)@$' >/dev/null &&
   fail "a placeholder survived rendering with nothing optional"
-printf '%s\n' "$guest_empty" | grep -q 'counter drop' ||
+printf '%s\n' "$guest_empty" | grep 'counter drop' >/dev/null ||
   fail "logging=0 dropped the drop rules as well"
 ok "guest ruleset is balanced and still drops with no resolvers, no lan-allow, no logging"
 
@@ -300,14 +300,14 @@ acct="$(awk -v uid=4242 '
   /^@LAN_ALLOW4@$/ { next }
   /^@LAN_ALLOW6@$/ { next }
   { gsub(/@ACCOUNT_UID@/, uid); print }' "$acct_tmpl")"
-printf '%s\n' "$acct" | grep -qE '@ACCOUNT_UID@|@LAN_ALLOW[46]@' &&
+printf '%s\n' "$acct" | grep -E '@ACCOUNT_UID@|@LAN_ALLOW[46]@' >/dev/null &&
   fail "account ruleset still contains a placeholder after rendering"
 # And the populated case: elements injected into both sets must still parse.
 acct_full="$(awk -v uid=4242 -v l4='    elements = { 10.20.30.40, 10.30.0.0/16 }' -v l6='    elements = { fd00::1 }' '
   /^@LAN_ALLOW4@$/ { print l4; next }
   /^@LAN_ALLOW6@$/ { print l6; next }
   { gsub(/@ACCOUNT_UID@/, uid); print }' "$acct_tmpl")"
-printf '%s\n' "$acct_full" | grep -q 'elements = { 10.20.30.40' ||
+printf '%s\n' "$acct_full" | grep 'elements = { 10.20.30.40' >/dev/null ||
   fail "account ruleset did not inject the lan-allow elements"
 a_scope="$(printf '%s\n' "$acct" | grep -n 'meta skuid != 4242 accept' | head -1 | cut -d: -f1)"
 a_first="$(printf '%s\n' "$acct" | grep -nE '^\s+(oif|ct|udp|tcp|ip6? daddr|meta)' | head -1 | cut -d: -f1)"
@@ -318,7 +318,7 @@ a_dns="$(printf '%s\n' "$acct" | grep -n 'udp dport 53 accept' | head -1 | cut -
 a_drop="$(printf '%s\n' "$acct" | grep -n 'counter drop' | head -1 | cut -d: -f1)"
 [ -n "$a_dns" ] && [ -n "$a_drop" ] && [ "$a_dns" -lt "$a_drop" ] ||
   fail "account ruleset orders DNS after the drop (account DNS would die — the 3.1.3 lesson)"
-printf '%s\n' "$acct" | grep -q 'ip daddr @lan_allow4 accept' ||
+printf '%s\n' "$acct" | grep 'ip daddr @lan_allow4 accept' >/dev/null ||
   fail "account ruleset has no lan_allow set hook (stage-4 lan-allow has nothing to add to)"
 ok "account ruleset renders (uid scoped first, DNS before drops, lan_allow sets present)"
 

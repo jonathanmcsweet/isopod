@@ -15,7 +15,7 @@ teardown() { isopod_teardown_env; }
 
 @test "valid_grantee accepts plain login names only" {
   local good bad
-  for good in dev alice bob_smith user-1 _service; do
+  for good in dev alice bob_smith user-1 _service jane.doe; do
     valid_grantee "$good" || {
       echo "rejected a valid name: $good" >&2
       return 1
@@ -27,6 +27,15 @@ teardown() { isopod_teardown_env; }
       return 1
     fi
   done
+}
+
+@test "grantee existence is checked through the system account database" {
+  id() {
+    [[ "$1" == -u && "$2" == jane.doe ]]
+  }
+
+  grantee_exists jane.doe
+  ! grantee_exists missing.user
 }
 
 @test "account setup rejects a crafted grantee before creating anything" {
@@ -53,5 +62,24 @@ EOF
   assert_failure
   assert_output --partial 'invalid grantee'
   # Nothing may have been created on the strength of an unvalidated name.
+  ! grep -q useradd "$STUB_LOG"
+}
+
+@test "account setup rejects a nonexistent grantee before creating anything" {
+  account_require_root() { :; }
+  is_macos() { return 1; }
+  have() { return 0; }
+  id() { return 1; }
+  cat >"$STUB_DIR/useradd" <<EOF
+#!/usr/bin/env bash
+printf 'useradd %s\n' "\$*" >>"$STUB_LOG"
+exit 0
+EOF
+  chmod +x "$STUB_DIR/useradd"
+  export ISOPOD_ACCOUNT=sandbox-no-such-user
+
+  SUDO_USER='missing.user' run cmd_account_setup
+  assert_failure
+  assert_output --partial 'does not exist'
   ! grep -q useradd "$STUB_LOG"
 }
