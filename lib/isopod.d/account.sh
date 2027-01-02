@@ -145,6 +145,8 @@ account_require_root() {
 # and sudoers specials ('#', '\\', quotes) change how the line parses.
 valid_grantee() { [[ "$1" =~ ^[a-z_][a-z0-9_.-]*$ ]]; }
 
+grantee_exists() { id -u "$1" >/dev/null 2>&1; }
+
 cmd_account_setup() {
   account_require_root setup
   is_macos && die "the sandbox account is Linux-only (it needs subordinate ids, systemd linger, and nftables)"
@@ -159,6 +161,9 @@ cmd_account_setup() {
   valid_grantee "$grantee" ||
     die "invalid grantee '$grantee' (not a plain login name) — refusing to write it into
      /etc/sudoers.d/isopod-account. Re-run with SUDO_USER set to the user to grant."
+  grantee_exists "$grantee" ||
+    die "grantee '$grantee' does not exist — refusing to write it into
+     /etc/sudoers.d/isopod-account. Re-run with SUDO_USER set to an existing user."
   local enginebin
   enginebin="$(command -v podman)" ||
     die "podman not found — the sandbox account requires podman (rootless docker is not supported)"
